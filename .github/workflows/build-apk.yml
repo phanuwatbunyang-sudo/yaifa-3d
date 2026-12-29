@@ -23,8 +23,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          SDKM=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
 
       - name: Prepare 100% Offline web folder
         run: |
@@ -60,6 +62,4 @@ jobs:
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
-        with:
-          name: Yaifa-3D-Offline-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+        
