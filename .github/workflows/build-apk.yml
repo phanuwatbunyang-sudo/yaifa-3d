@@ -48,13 +48,46 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Yaifa3D" "com.yaifa.hero3d" --web-dir www
+          npx cap init "ใยฟ้า 3D" "com.yaifa.hero3d" --web-dir www
           npx cap add android
           sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" android:hardwareAccelerated="true" /' android/app/src/main/AndroidManifest.xml
           if ! grep -q "ACCESS_NETWORK_STATE" android/app/src/main/AndroidManifest.xml; then
             sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <application|' android/app/src/main/AndroidManifest.xml
           fi
           npx cap sync android
+
+      - name: Apply custom app icon (icon.png)
+        run: |
+          if [ -f "icon.png" ]; then
+            echo "Found icon.png — generating Android launcher icons..."
+            python3 -m pip install -q pillow || true
+            python3 - << 'PY'
+          import os
+          from PIL import Image
+          im = Image.open("icon.png").convert("RGBA")
+          w, h = im.size
+          s = min(w, h)
+          im = im.crop(((w - s) // 2, (h - s) // 2, (w + s) // 2, (h + s) // 2))
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          fg_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+          base = "android/app/src/main/res"
+          for k, sz in sizes.items():
+              d = os.path.join(base, f"mipmap-{k}")
+              os.makedirs(d, exist_ok=True)
+              icon = im.resize((sz, sz), Image.LANCZOS)
+              icon.save(os.path.join(d, "ic_launcher.png"))
+              icon.save(os.path.join(d, "ic_launcher_round.png"))
+              fg_sz = fg_sizes[k]
+              canvas = Image.new("RGBA", (fg_sz, fg_sz), (0, 0, 0, 0))
+              inner = int(fg_sz * 0.72)
+              fg = im.resize((inner, inner), Image.LANCZOS)
+              canvas.paste(fg, ((fg_sz - inner) // 2, (fg_sz - inner) // 2), fg)
+              canvas.save(os.path.join(d, "ic_launcher_foreground.png"))
+          print("Icons updated successfully!")
+          PY
+          else
+            echo "No icon.png found — keeping default icon."
+          fi
 
       - name: Build Debug APK
         working-directory: android
